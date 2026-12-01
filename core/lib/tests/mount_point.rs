@@ -1,5 +1,9 @@
 extern crate rkt;
 
+fn dummy_catcher<'r>(_: rkt::http::Status, _: &'r rkt::Request<'_>) -> rkt::catcher::BoxFuture<'r> {
+    Box::pin(async { Ok(rkt::Response::new()) })
+}
+
 #[test]
 #[should_panic]
 fn bad_dynamic_mount() {
@@ -37,9 +41,8 @@ fn good_utf8_mount() {
 #[test]
 fn nested_utf8_catcher_rebase() {
     use rkt::Catcher;
-    use rkt::catcher::dummy_handler;
 
-    let catcher = Catcher::new(404, dummy_handler).rebase("/wörld").rebase("/häcker");
+    let catcher = Catcher::new(404, dummy_catcher).rebase("/wörld").rebase("/häcker");
     assert_eq!(catcher.base(), "/häcker/wörld");
 }
 
@@ -49,7 +52,7 @@ fn whitespace_bases() {
     use rkt::http::Method;
 
     let route = || Route::new(Method::Get, "/", rkt::route::dummy_handler);
-    let catcher = || Catcher::new(404, rkt::catcher::dummy_handler);
+    let catcher = || Catcher::new(404, dummy_catcher);
     for base in ["/a ", "/a/ ", "/ "] {
         let rebased = route().rebase(base);
         assert_eq!(rebased.uri.base(), base);
