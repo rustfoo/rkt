@@ -88,6 +88,29 @@ static HIDDEN_FILES: &[&str] = &[".hidden", "inner/.hideme"];
 
 static INDEXED_DIRECTORIES: &[&str] = &["", "inner/"];
 
+#[test]
+fn test_static_utf8_paths() {
+    let root = tempfile::tempdir().expect("temporary static root");
+    fs::write(root.path().join("café.txt"), "coffee").unwrap();
+    fs::write(root.path().join("�.txt"), "replacement character").unwrap();
+    let client = Client::debug(rkt::build().mount("/static", FileServer::new(root.path())))
+        .expect("valid rocket");
+
+    let response = client.get("/static/caf%C3%A9.txt").dispatch();
+    assert_eq!(response.status(), Status::Ok);
+    assert_eq!(response.into_string().as_deref(), Some("coffee"));
+
+    let response = client.get("/static/%EF%BF%BD.txt").dispatch();
+    assert_eq!(response.status(), Status::Ok);
+    assert_eq!(
+        response.into_string().as_deref(),
+        Some("replacement character")
+    );
+
+    let response = client.get("/static/%FF.txt").dispatch();
+    assert_eq!(response.status(), Status::NotFound);
+}
+
 fn assert_file_matches(client: &Client, prefix: &str, path: &str, disk_path: Option<&str>) {
     let full_path = format!("/{}/{}", prefix, path);
     let response = client.get(full_path).dispatch();

@@ -30,7 +30,8 @@ use crate::{response, Data, Request, Response};
 ///
 /// When mounted, the handler serves files from the specified path. If a
 /// requested file does not exist, the handler _forwards_ the request with a
-/// `404` status.
+/// `404` status. Request paths that percent-decode to invalid UTF-8 also
+/// forward with `404`.
 ///
 /// By default, the route has a rank of `10` which can be changed with
 /// [`FileServer::rank()`].
@@ -340,6 +341,10 @@ impl From<FileServer> for Vec<Route> {
 #[crate::async_trait]
 impl Handler for FileServer {
     async fn handle<'r>(&self, req: &'r Request<'_>, data: Data<'r>) -> Outcome<'r> {
+        if req.uri().path().raw().percent_decode().is_err() {
+            return Outcome::forward(data, Status::NotFound);
+        }
+
         use crate::http::uri::fmt::Path as UriPath;
         let path: Option<PathBuf> = req
             .segments::<Segments<'_, UriPath>>(0..)

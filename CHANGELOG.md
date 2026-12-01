@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `Alt-Svc` is now set per Rocket instance, not per process.
+- `FileServer` forwards with `404` when a request path percent-decodes to
+  invalid UTF-8.
 
 ### Security
 
