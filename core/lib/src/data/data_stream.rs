@@ -70,6 +70,7 @@ pub type RawReader<'r> = StreamReader<RawStream<'r>, Bytes>;
 #[allow(clippy::large_enum_variant)]
 pub enum RawStream<'r> {
     Empty,
+    Failed(io::ErrorKind, String),
     Body(HyperBody),
     #[cfg(feature = "http3-preview")]
     H3Body(crate::listener::Cancellable<crate::listener::quic::QuicRx>),
@@ -97,9 +98,18 @@ impl<'r> TransformReader<'r> {
 impl<'r> DataStream<'r> {
     pub(crate) fn new(
         transformers: Vec<Pin<Box<dyn Transform + Send + Sync + 'r>>>,
-        Peekable { buffer, reader, .. }: Peekable<512, RawReader<'r>>,
+        Peekable {
+            buffer,
+            reader,
+            error,
+            ..
+        }: Peekable<512, RawReader<'r>>,
         limit: u64,
     ) -> Self {
+        let reader = match error {
+            Some(error) => RawReader::new(RawStream::Failed(error.kind(), error.to_string())),
+            None => reader,
+        };
         let mut stream = DataStream::Base(Chain::new(Cursor::new(buffer), reader).take(limit));
         for transformer in transformers {
             stream = DataStream::Transform(TransformReader {
@@ -363,6 +373,9 @@ impl Stream for RawStream<'_> {
             RawStream::H3Body(stream) => Pin::new(stream).poll_next(cx),
             RawStream::Multipart(s) => Pin::new(s).poll_next(cx).map_err(io::Error::other),
             RawStream::Empty => Poll::Ready(None),
+            RawStream::Failed(kind, message) => {
+                Poll::Ready(Some(Err(io::Error::new(*kind, message.clone()))))
+            }
         }
     }
 
@@ -377,6 +390,7 @@ impl Stream for RawStream<'_> {
             RawStream::H3Body(_) => (0, Some(0)),
             RawStream::Multipart(mp) => mp.size_hint(),
             RawStream::Empty => (0, Some(0)),
+            RawStream::Failed(..) => (0, None),
         }
     }
 }
@@ -385,6 +399,7 @@ impl std::fmt::Display for RawStream<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RawStream::Empty => f.write_str("empty stream"),
+            RawStream::Failed(..) => f.write_str("failed stream"),
             RawStream::Body(_) => f.write_str("request body"),
             #[cfg(feature = "http3-preview")]
             RawStream::H3Body(_) => f.write_str("http3 quic stream"),

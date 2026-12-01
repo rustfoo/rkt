@@ -108,7 +108,9 @@ impl Catcher {
     /// use rkt::Catcher;
     /// use rkt::http::Status;
     /// # use rkt::local::blocking::Client;
-    /// # use rkt::catcher::dummy_handler as handler;
+    /// # fn handler<'r>(_: Status, _: &'r rkt::Request<'_>) -> rkt::catcher::BoxFuture<'r> {
+    /// #     Box::pin(async { Ok(rkt::Response::new()) })
+    /// # }
     ///
     /// // This catcher handles 404 errors with a base of `/`.
     /// let a = Catcher::new(404, handler);
@@ -136,12 +138,19 @@ impl Catcher {
     /// assert!(b_count > a_count);
     /// ```
     pub fn matches(&self, status: Status, request: &Request<'_>) -> bool {
-        self.code.is_none_or(|code| code == status.code)
-            && self
-                .base()
-                .segments()
-                .prefix_of(request.uri().path().segments())
+        self.code.is_none_or(|code| code == status.code) && base_matches(self, request)
     }
+}
+
+fn base_matches(catcher: &Catcher, req: &Request<'_>) -> bool {
+    // Like a route's, the base isn't percent-decoded but the request path is.
+    let base = catcher.base();
+    let req_segments = req.uri().path().segments();
+    if base.raw_segments().count() > req_segments.num() {
+        return false;
+    }
+
+    base.raw_segments().zip(req_segments).all(|(a, b)| a.is_empty() || a == b)
 }
 
 fn methods_match(route: &Route, req: &Request<'_>) -> bool {

@@ -1,9 +1,24 @@
-use figment::{Figment, Profile};
+use figment::{providers::Serialized, Figment, Profile, Provider};
 use pretty_assertions::assert_eq;
 use tracing::Level;
 
 use crate::config::{CliColors, Config};
 use crate::data::{Limits, ToByteUnit};
+
+#[test]
+fn wake_interval_defaults_and_overrides() {
+    let mut data = Config::debug_default().data().unwrap();
+    let defaults = data.get_mut(&Profile::Default).unwrap();
+    defaults.remove(Config::WAKE_INTERVAL);
+    let legacy = Figment::from(Serialized::defaults(&*defaults));
+    assert_eq!(Config::from(legacy).wake_interval, 250);
+
+    let config = Figment::from(Config::debug_default());
+    for interval in [0u32, 25] {
+        let config = config.clone().merge((Config::WAKE_INTERVAL, interval));
+        assert_eq!(Config::from(config).wake_interval, interval);
+    }
+}
 
 #[test]
 fn test_figment_is_default() {
@@ -27,6 +42,19 @@ fn test_default_round_trip() {
 
         Ok(())
     });
+}
+
+#[test]
+fn test_missing_linger_is_default() {
+    use figment::{providers::Serialized, Provider};
+
+    // A complete configuration from before `linger` existed.
+    let data = Serialized::defaults(Config::default()).data().unwrap();
+    let mut dict = data[&Profile::Default].clone();
+    assert!(dict.remove(Config::LINGER).is_some());
+
+    let config: Config = Figment::from(Serialized::defaults(dict)).extract().unwrap();
+    assert_eq!(config.linger, 10);
 }
 
 #[test]
@@ -58,6 +86,7 @@ fn test_toml_file() {
                 ident = "Something Cool"
                 workers = 20
                 keep_alive = 10
+                linger = 30
                 log_level = "off"
                 cli_colors = 0
             "#,
@@ -70,6 +99,7 @@ fn test_toml_file() {
                 workers: 20,
                 ident: ident!("Something Cool"),
                 keep_alive: 10,
+                linger: 30,
                 log_level: None,
                 cli_colors: CliColors::Never,
                 ..Config::default()

@@ -120,9 +120,8 @@ where
     }
 }
 
-// Used in tests! Do not use, please.
-#[doc(hidden)]
-pub fn dummy_handler<'r>(_: Status, _: &'r Request<'_>) -> BoxFuture<'r> {
+#[cfg(test)]
+pub(crate) fn dummy_handler<'r>(_: Status, _: &'r Request<'_>) -> BoxFuture<'r> {
     Box::pin(async move { Ok(Response::new()) })
 }
 

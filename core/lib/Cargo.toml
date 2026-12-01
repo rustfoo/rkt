@@ -56,7 +56,7 @@ workspace = true
 default = ["http2", "tokio-macros", "trace"]
 http2 = ["hyper/http2", "hyper-util/http2"]
 http3-preview = ["quinn", "h3", "h3-quinn", "tls"]
-secrets = ["cookie/private", "cookie/key-expansion"]
+secrets = ["cookie/private", "cookie/key-expansion", "dep:binascii"]
 json = ["serde_json"]
 xml = ["quick-xml"]
 msgpack = ["rmp-serde"]
@@ -78,9 +78,12 @@ uuid_ = { package = "uuid", version = "1", optional = true, features = ["serde"]
 # Optional MTLS dependencies
 x509-parser = { version = "0.18", optional = true }
 
+# Optional secret key decoding dependency.
+binascii = { version = "0.1", optional = true }
+
 # Hyper dependencies
 http = "1"
-bytes = "1.4"
+bytes = "1.11.1"
 hyper = { version = "1.1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.3", default-features = false, features = ["http1", "server", "tokio"] }
 
@@ -89,19 +92,17 @@ yansi = { version = "1.0.1", features = ["detect-tty"] }
 num_cpus = "1.0"
 time = { version = "0.3.47", features = ["macros", "parsing"] }
 memchr = "2" # TODO: Use pear instead.
-binascii = "0.1"
 ref-cast = "1.0"
 parking_lot = "0.12"
 ubyte = {version = "0.10.2", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
 figment = { version = "0.10.17", features = ["toml", "env"] }
-rand = "0.10"
 either = "1"
 pin-project-lite = "0.2"
 indexmap = { version = "2", features = ["serde"] }
-tempfile = "3"
+tempfile = "3.4.0"
 async-trait = "0.1.43"
-async-stream = "0.3.2"
+async-stream = "0.3.3"
 multer = { version = "3.1.0", features = ["tokio-io"] }
 tokio-stream = { version = "0.1.6", features = ["signal", "time"] }
 cookie = { version = "0.18", features = ["percent-encode"] }
