@@ -1,5 +1,6 @@
 use std::io;
 use std::pin::pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use crate::data::{IoStream, RawStream};
 use crate::erased::{ErasedIoHandler, ErasedRequest, ErasedResponse};
 use crate::error::log_server_error;
 use crate::http::Status;
-use crate::listener::{BouncedExt, CancellableExt, Connection, Listener};
+use crate::listener::{BouncedExt, CancellableExt, Connection, Lingering, Listener};
 use crate::request::ConnectionMeta;
 use crate::trace::{Trace, TraceAll};
 use crate::util::{spawn_inspect, FutureExt, ReaderStream};
@@ -191,6 +192,7 @@ impl Rocket<Orbit> {
             }
         }
 
+        let linger = Duration::from_secs(self.config.linger.into());
         let (listener, server) = (Arc::new(listener.bounced()), Arc::new(builder));
         while let Some(accept) = listener
             .accept()
@@ -204,15 +206,24 @@ impl Rocket<Orbit> {
                 let conn = listener.connect(accept).race_io(rocket.shutdown()).await?;
                 let meta =
                     ConnectionMeta::new(conn.endpoint(), conn.certificates(), conn.server_name());
+                // After a 101 response, the upgrade handler controls reads and writes.
+                let upgraded = Arc::new(AtomicBool::new(false));
                 let service = service_fn(|mut req| {
                     let upgrade = hyper::upgrade::on(&mut req);
                     let (parts, incoming) = req.into_parts();
+                    let upgraded = upgraded.clone();
                     rocket
                         .clone()
                         .service(parts, incoming, Some(upgrade), meta.clone())
+                        .inspect_ok(move |response| {
+                            if response.status() == http::StatusCode::SWITCHING_PROTOCOLS {
+                                upgraded.store(true, Ordering::Release);
+                            }
+                        })
                 });
 
-                let io = TokioIo::new(conn.cancellable(rocket.shutdown.clone()));
+                let io = conn.cancellable(rocket.shutdown.clone());
+                let io = TokioIo::new(Lingering::new(io, linger, upgraded.clone()));
                 let mut server = pin!(server.serve_connection_with_upgrades(io, service));
                 match server.as_mut().race(rocket.shutdown()).await.left() {
                     Some(result) => result,
