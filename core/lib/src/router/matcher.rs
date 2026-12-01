@@ -108,7 +108,9 @@ impl Catcher {
     /// use rkt::Catcher;
     /// use rkt::http::Status;
     /// # use rkt::local::blocking::Client;
-    /// # use rkt::catcher::dummy_handler as handler;
+    /// # fn handler<'r>(_: Status, _: &'r rkt::Request<'_>) -> rkt::catcher::BoxFuture<'r> {
+    /// #     Box::pin(async { Ok(rkt::Response::new()) })
+    /// # }
     ///
     /// // This catcher handles 404 errors with a base of `/`.
     /// let a = Catcher::new(404, handler);
