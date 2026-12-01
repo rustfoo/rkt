@@ -345,13 +345,13 @@ fn uri_display_serde() {
     });
 
     #[derive(Debug, PartialEq, Clone, FromForm, UriDisplayQuery)]
-    // This is here to ensure we don't warn, which we can't test with trybuild.
-    #[allow(dead_code)]
     pub struct GenericBorrow<'a, A: ?Sized, B: 'a> {
         a: Q<&'a A>,
         b: Q<B>,
         c: Q<&'a A>,
     }
+
+    let _ = GenericBorrow::<str, usize> { a: Q(Json("a")), b: Q(Json(1)), c: Q(Json("c")) };
 
     // TODO: This requires `MsgPack` to parse from value form fields.
     //

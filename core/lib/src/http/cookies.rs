@@ -118,7 +118,6 @@ pub use cookie::{Cookie, Iter, SameSite};
 ///     }
 /// }
 /// # }
-/// # fn main() { }
 /// ```
 ///
 /// # Private Cookies

@@ -116,7 +116,9 @@ impl Catcher {
     /// ```rust
     ///
     /// use rkt::Catcher;
-    /// # use rkt::catcher::dummy_handler as handler;
+    /// # fn handler<'r>(_: rkt::http::Status, _: &'r rkt::Request<'_>) -> rkt::catcher::BoxFuture<'r> {
+    /// #     Box::pin(async { Ok(rkt::Response::new()) })
+    /// # }
     ///
     /// // Two catchers with the same status code and base collide.
     /// let a = Catcher::new(404, handler).map_base(|_| format!("/foo")).unwrap();
