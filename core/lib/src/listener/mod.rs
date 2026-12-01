@@ -4,6 +4,7 @@ mod cancellable;
 mod connection;
 mod default;
 mod endpoint;
+mod lingering;
 mod listener;
 
 #[cfg(feature = "proxy-proto")]
@@ -24,3 +25,4 @@ pub use listener::*;
 
 pub(crate) use bounced::*;
 pub(crate) use cancellable::*;
+pub(crate) use lingering::*;
