@@ -1,9 +1,12 @@
+use std::io;
+
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 pub struct Peekable<const N: usize, R> {
     pub(crate) buffer: Vec<u8>,
     pub(crate) complete: bool,
     pub(crate) reader: R,
+    pub(crate) error: Option<io::Error>,
 }
 
 impl<const N: usize, R: AsyncRead + Unpin> Peekable<N, R> {
@@ -12,6 +15,7 @@ impl<const N: usize, R: AsyncRead + Unpin> Peekable<N, R> {
             buffer: Vec::new(),
             complete: false,
             reader,
+            error: None,
         }
     }
 
@@ -20,11 +24,12 @@ impl<const N: usize, R: AsyncRead + Unpin> Peekable<N, R> {
             buffer,
             complete,
             reader,
+            error: None,
         }
     }
 
     pub async fn peek(&mut self, num: usize) -> &[u8] {
-        if self.complete {
+        if self.complete || self.error.is_some() {
             return self.buffer.as_slice();
         }
 
@@ -46,6 +51,7 @@ impl<const N: usize, R: AsyncRead + Unpin> Peekable<N, R> {
                 Ok(_) => { /* continue */ }
                 Err(e) => {
                     error!("failed to read into peek buffer: {:?}.", e);
+                    self.error = Some(e);
                     break;
                 }
             }
