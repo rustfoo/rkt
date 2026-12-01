@@ -111,6 +111,8 @@ impl<'r> Data<'r> {
     ///
     /// [`Data::peek_complete()`] can be used to determine if this buffer
     /// contains the complete body data.
+    /// If peeking encounters a read error, it is reported when a read from
+    /// [`Data::open()`] reaches the end of the buffered bytes within the limit.
     ///
     /// # Examples
     ///
@@ -230,5 +232,49 @@ impl<'r> Data<'r> {
         F: FnMut(&mut TransformBuf<'_, '_>) -> io::Result<()> + Send + Sync + 'static,
     {
         self.chain_transform(InPlaceMap(Box::new(f)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use futures::channel::mpsc;
+    use tokio::io::AsyncReadExt;
+
+    use super::Data;
+    use crate::data::ToByteUnit;
+
+    #[crate::async_test]
+    async fn peek_preserves_body_read_error() {
+        let (sender, receiver) = mpsc::unbounded::<io::Result<&'static [u8]>>();
+        const PREFIX: &[u8] = b"field contents";
+        let body =
+            b"--boundary\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nfield contents";
+        sender.unbounded_send(Ok(body)).unwrap();
+
+        let mut multipart = multer::Multipart::new(receiver, "boundary");
+        let mut data = Data::from(multipart.next_field().await.unwrap().unwrap());
+        assert_eq!(data.peek(PREFIX.len()).await, PREFIX);
+
+        sender
+            .unbounded_send(Err(io::Error::new(
+                io::ErrorKind::ConnectionReset,
+                "body interrupted",
+            )))
+            .unwrap();
+        drop(sender);
+
+        assert_eq!(data.peek(512).await, PREFIX);
+        assert_eq!(data.peek(512).await, PREFIX);
+        assert!(!data.peek_complete());
+
+        let mut stream = data.open(1.kibibytes());
+        let mut buffered = [0; PREFIX.len()];
+        stream.read_exact(&mut buffered).await.unwrap();
+        assert_eq!(&buffered, PREFIX);
+        let error = stream.read_u8().await.unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::Other);
+        assert_eq!(error.to_string(), "failed to read stream");
     }
 }
