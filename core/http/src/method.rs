@@ -5,6 +5,7 @@ self::define_methods! {
     // enum variant   method name         body   safe idempotent [RFC,section]
     Get               "GET"               maybe  yes  yes        [9110,9.3.1]
     Head              "HEAD"              maybe  yes  yes        [9110,9.3.2]
+    Query             "QUERY"             yes    yes  yes        [10008,2]
     Post              "POST"              yes    no   no         [9110,9.3.3]
     Put               "PUT"               yes    no   yes        [9110,9.3.4]
     Delete            "DELETE"            maybe  no   yes        [9110,9.3.5]
