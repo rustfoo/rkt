@@ -19,7 +19,7 @@ pub use rkt_codegen::FromParam;
 pub use crate::response::flash::FlashMessage;
 
 pub(crate) use self::atomic_method::AtomicMethod;
-pub(crate) use self::request::ConnectionMeta;
+pub(crate) use self::request::{ConnectionMeta, RequestError};
 
 crate::export! {
     /// Store and immediately retrieve a vector-like value `$v` (`String` or
