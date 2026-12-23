@@ -4,6 +4,7 @@ use crate::data::IoHandler;
 use crate::form::Form;
 use crate::http::{Header, Method, Status};
 use crate::outcome::Outcome;
+use crate::request::RequestError;
 use crate::trace::Trace;
 use crate::util::Formatter;
 use crate::{catcher, route, Data, Orbit, Request, Response, Rocket};
@@ -62,6 +63,15 @@ impl Rocket<Orbit> {
         req: &mut Request<'_>,
         data: &mut Data<'_>,
     ) -> RequestToken {
+        // Do not expose the placeholder GET method to request fairings.
+        if req
+            .errors
+            .iter()
+            .any(|e| matches!(e, RequestError::BadMethod(_)))
+        {
+            return RequestToken;
+        }
+
         // Check if this is a form and if the form contains the special _method
         // field which we use to reinterpret the request's method.
         if req.method() == Method::Post && req.content_type().is_some_and(|v| v.is_form()) {
